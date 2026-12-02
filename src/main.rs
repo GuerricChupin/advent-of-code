@@ -3,6 +3,7 @@ pub mod puzzle;
 
 mod aoc22 {
     pub mod day01;
+    pub mod day02;
 }
 
 mod aoc24 {
@@ -23,14 +24,18 @@ mod aoc24 {
     pub mod day15;
     pub mod day16;
     pub mod day17;
-    pub mod day19;
     pub mod day18;
+    pub mod day19;
     pub mod day20;
     pub mod day21;
     pub mod day22;
     pub mod day23;
     pub mod day24;
     pub mod day25;
+}
+
+mod aoc26 {
+    pub mod day01;
 }
 
 use std::{fs::read_to_string, path::PathBuf};
@@ -97,7 +102,11 @@ impl Client<'_> {
         }
     }
 
-    fn submit_answer(&mut self, puzzle_part: i64, answer: impl std::fmt::Display) -> anyhow::Result<()> {
+    fn submit_answer(
+        &mut self,
+        puzzle_part: i64,
+        answer: impl std::fmt::Display,
+    ) -> anyhow::Result<()> {
         println!("Answer is {}", answer);
 
         if !self.args.no_submit {
@@ -140,7 +149,7 @@ macro_rules! make_puzzle_runner {
 // Defines the puzzle_runner function
 make_puzzle_runner![
     (2022, 01, aoc22::day01::Day01),
-
+    (2022, 02, aoc22::day02::Day02),
     (2024, 01, aoc24::day01::Day01),
     (2024, 02, aoc24::day02::Day02),
     (2024, 03, aoc24::day03::Day03),
@@ -165,7 +174,8 @@ make_puzzle_runner![
     (2024, 22, aoc24::day22::Day22),
     (2024, 23, aoc24::day23::Day23),
     (2024, 24, aoc24::day24::Day24),
-    (2024, 25, aoc24::day25::Day25)
+    (2024, 25, aoc24::day25::Day25),
+    (2026, 01, aoc26::day01::Day01)
 ];
 
 fn main() -> anyhow::Result<()> {
