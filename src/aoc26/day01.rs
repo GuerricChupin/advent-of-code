@@ -32,6 +32,8 @@ impl Puzzle for Day01 {
     }
 
     fn part2(self) -> Option<Self::Output> {
-        todo!()
+        let mut ids = self.ids.into_iter().collect::<Vec<_>>();
+        ids.sort_by(|(_, f1), (_, f2)| f1.cmp(f2));
+        Some(ids.into_iter().take(3).fold(1, |acc, (id, _)| acc * id))
     }
 }
