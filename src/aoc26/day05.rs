@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use regex::Regex;
 
@@ -6,37 +6,22 @@ use crate::puzzle::Puzzle;
 
 #[derive(Debug, Clone, Copy)]
 enum Instruction {
-    Press(u64),
-    Mul(u64),
-    Div(u64),
-    Change(u64, u64),
+    Press(u64),       // This stop having an effect when the screen has 4 digits
+    Mul(u64), // This stops having an effect when the screen shows a value that multiplied would exceed 4 digits
+    Div(u64), // This stops having an effect when the value on the screen is lower that the divisor
+    Change(u64, u64), // This stops having an effect when the value of the screen has no "from" digit
     Octal,
     Backspace,
 }
 
-struct Screen {
-    value: u64,
-}
-
-impl Screen {
-    fn new() -> Self {
-        Self { value: 0 }
-    }
-
-    fn instr(&mut self, instruction: Instruction) {
-        match instruction {
-            Instruction::Press(n) => {
-                self.value *= 10;
-                self.value += n;
-            }
-            Instruction::Mul(m) => {
-                self.value *= m;
-            }
-            Instruction::Div(m) => {
-                self.value /= m;
-            }
+impl Instruction {
+    fn apply(self, value: u64) -> u64 {
+        match self {
+            Instruction::Press(n) => value * 10 + n,
+            Instruction::Mul(m) => value * m,
+            Instruction::Div(m) => value / m,
             Instruction::Change(from, to) => {
-                let mut old_value = self.value;
+                let mut old_value = value;
                 let mut new_value = 0;
                 let mut digit = 0;
 
@@ -52,35 +37,45 @@ impl Screen {
                     }
                 }
 
-                self.value = new_value;
+                new_value
             }
-            Instruction::Octal => {
-                let mut old_value = self.value;
-                let mut new_value = 0;
-                let mut digit = 0;
-
-                while old_value > 0 {
-                    new_value = new_value + 10_u64.pow(digit) * (old_value % 8);
-                    old_value = old_value / 8;
-                    digit += 1;
-                }
-
-                self.value = new_value;
-            }
-            Instruction::Backspace => {
-                self.value /= 10;
-            }
+            Instruction::Octal => make_octal(value),
+            Instruction::Backspace => value / 10,
         }
+    }
+}
+
+fn make_octal(value: u64) -> u64 {
+    let mut old_value = value;
+    let mut new_value = 0;
+    let mut digit = 0;
+
+    while old_value > 0 {
+        new_value = new_value + 10_u64.pow(digit) * (old_value % 8);
+        old_value = old_value / 8;
+        digit += 1;
+    }
+
+    new_value
+}
+
+struct Screen {
+    value: u64,
+}
+
+impl Screen {
+    fn new() -> Self {
+        Self { value: 0 }
+    }
+
+    fn instr(&mut self, instruction: Instruction) {
+        self.value = instruction.apply(self.value)
     }
 
     fn value(&self) -> u64 {
         self.value
     }
 }
-//
-// choices :: [a] -> [[a]]
-// choices [] = [[]]
-// choices (x : xs) = fmap (x :) (choices xs) ++ choices xs
 
 fn pick(
     choices: Vec<Vec<Instruction>>,
@@ -165,6 +160,21 @@ impl Puzzle for Day05 {
     }
 
     fn part2(self) -> Option<Self::Output> {
-        None
+        let mut can_be_represented = HashSet::new();
+        let mut to_explore = VecDeque::from([0]);
+
+        while let Some(value) = to_explore.pop_front() {
+            if !can_be_represented.contains(&value) {
+                let _ = can_be_represented.insert(value);
+                for instruction in self.instructions.iter() {
+                    let value_to_explore = instruction.apply(value);
+                    if value_to_explore <= 9_999 {
+                        to_explore.push_back(value_to_explore);
+                    }
+                }
+            }
+        }
+
+        Some(can_be_represented.into_iter().sum())
     }
 }
