@@ -38,6 +38,7 @@ mod aoc26 {
     pub mod day01;
     pub mod day02;
     pub mod day03;
+    pub mod day04;
 }
 
 use std::{fs::read_to_string, path::PathBuf};
@@ -75,7 +76,7 @@ struct Client<'a> {
 }
 
 impl Client<'_> {
-    fn new(args: &Args) -> Client {
+    fn new(args: &Args) -> Client<'_> {
         Client {
             aoc_client: None,
             args,
@@ -179,7 +180,8 @@ make_puzzle_runner![
     (2024, 25, aoc24::day25::Day25),
     (2026, 01, aoc26::day01::Day01),
     (2026, 02, aoc26::day02::Day02),
-    (2026, 03, aoc26::day03::Day03)
+    (2026, 03, aoc26::day03::Day03),
+    (2026, 04, aoc26::day04::Day04)
 ];
 
 fn main() -> anyhow::Result<()> {
