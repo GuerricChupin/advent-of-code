@@ -6,10 +6,10 @@ use crate::puzzle::Puzzle;
 
 #[derive(Debug, Clone, Copy)]
 enum Instruction {
-    Press(u64),       // This stop having an effect when the screen has 4 digits
-    Mul(u64), // This stops having an effect when the screen shows a value that multiplied would exceed 4 digits
-    Div(u64), // This stops having an effect when the value on the screen is lower that the divisor
-    Change(u64, u64), // This stops having an effect when the value of the screen has no "from" digit
+    Press(u64),
+    Mul(u64),
+    Div(u64),
+    Change(u64, u64),
     Octal,
     Backspace,
 }
@@ -39,65 +39,21 @@ impl Instruction {
 
                 new_value
             }
-            Instruction::Octal => make_octal(value),
+            Instruction::Octal => {
+                let mut old_value = value;
+                let mut new_value = 0;
+                let mut digit = 0;
+
+                while old_value > 0 {
+                    new_value = new_value + 10_u64.pow(digit) * (old_value % 8);
+                    old_value = old_value / 8;
+                    digit += 1;
+                }
+
+                new_value
+            }
             Instruction::Backspace => value / 10,
         }
-    }
-}
-
-fn make_octal(value: u64) -> u64 {
-    let mut old_value = value;
-    let mut new_value = 0;
-    let mut digit = 0;
-
-    while old_value > 0 {
-        new_value = new_value + 10_u64.pow(digit) * (old_value % 8);
-        old_value = old_value / 8;
-        digit += 1;
-    }
-
-    new_value
-}
-
-struct Screen {
-    value: u64,
-}
-
-impl Screen {
-    fn new() -> Self {
-        Self { value: 0 }
-    }
-
-    fn instr(&mut self, instruction: Instruction) {
-        self.value = instruction.apply(self.value)
-    }
-
-    fn value(&self) -> u64 {
-        self.value
-    }
-}
-
-fn pick(
-    choices: Vec<Vec<Instruction>>,
-    options: &[Instruction],
-    size: usize,
-) -> Vec<Vec<Instruction>> {
-    if size > 0 {
-        let mut new_choices = Vec::new();
-        for instruction in options {
-            let new_choice = vec![*instruction];
-            new_choices.push(new_choice);
-        }
-        for choice in choices.into_iter() {
-            for instruction in options {
-                let mut new_choice = choice.clone();
-                new_choice.push(*instruction);
-                new_choices.push(new_choice);
-            }
-        }
-        pick(new_choices, options, size - 1)
-    } else {
-        choices
     }
 }
 
@@ -146,17 +102,27 @@ impl Puzzle for Day05 {
     }
 
     fn part1(self) -> Option<Self::Output> {
-        let possibilities = pick(Vec::new(), &self.instructions, 3);
-        let mut numbers = HashMap::new();
-        for possibility in possibilities {
-            let mut screen = Screen::new();
-            for &instr in possibility.iter() {
-                screen.instr(instr);
+        let mut can_be_represented: HashMap<u64, i32> = HashMap::new();
+        let mut to_explore: VecDeque<(u64, i32)> = VecDeque::from([(0, 0)]);
+
+        while let Some((value, step_to_reach)) = to_explore.pop_front() {
+            match can_be_represented
+                .get(&value)
+                .filter(|&&steps_needed| steps_needed > step_to_reach)
+            {
+                None => {
+                    let _ = can_be_represented.insert(value, step_to_reach);
+                    for instruction in self.instructions.iter() {
+                        let value_to_explore = instruction.apply(value);
+                        if value_to_explore <= 9_999 && step_to_reach < 3 {
+                            to_explore.push_back((value_to_explore, step_to_reach + 1));
+                        }
+                    }
+                }
+                Some(_) => (),
             }
-            let value = screen.value();
-            let _ = numbers.insert(value, possibility);
         }
-        Some(numbers.into_iter().map(|(k, _)| k).sum())
+        Some(can_be_represented.into_iter().map(|(k, _)| k).sum())
     }
 
     fn part2(self) -> Option<Self::Output> {
