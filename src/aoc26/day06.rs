@@ -38,7 +38,7 @@ fn connection_graph(id: Id, connections: &HashMap<Id, HashSet<Id>>) -> HashMap<I
 }
 
 impl Puzzle for Day06 {
-    type Output = u64;
+    type Output = String;
 
     fn parse(input: &str) -> Option<Self> {
         let re_main = Regex::new(r"(?<from>\d+)-(?<to>\d+)").unwrap();
@@ -79,10 +79,52 @@ impl Puzzle for Day06 {
             }
         }
 
-        best_node.map(|node| node.value())
+        best_node.map(|node| format!("{}", node.value()))
     }
 
     fn part2(self) -> Option<Self::Output> {
+        let node = Id(2026);
+        let graph = connection_graph(node, &self.connections);
+        let nodes = [
+            (Id(1), (47, 30), *graph.get(&Id(1))?),
+            (Id(2), (29, 59), *graph.get(&Id(2))?),
+            (Id(3), (56, 35), *graph.get(&Id(3))?),
+        ];
+        let u_lines = nodes.map(|(_, (cx, cy), r)| {
+            let u = cx + cy;
+            [u - r, u + r]
+        });
+        let v_lines = nodes.map(|(_, (cx, cy), r)| {
+            let v = cx - cy;
+            [v - r, v + r]
+        });
+
+        let mut hits = HashSet::new();
+        for &u in u_lines.iter().flatten() {
+            for &v in v_lines.iter().flatten() {
+                if nodes.iter().all(|&(_, (cx, cy), r)| {
+                    let cu = cx + cy;
+                    let cv = cx - cy;
+                    let m_r = (u - cu).abs().max((v - cv).abs());
+                    m_r == r
+                }) {
+                    let x = (u + v) / 2;
+                    let y = (u - v) / 2;
+                    hits.insert((x, y));
+                }
+            }
+        }
+        for &(x, y) in hits.iter() {
+            for (_, (cx, cy), r) in nodes {
+                println!("(x, y)   = ({}, {})", x, y);
+                println!("(cx, cy) = ({}, {})", cx, cy);
+                println!("r        = {}", r);
+                println!("dist     = {}", (cx - x).abs() + (cy - y).abs());
+            }
+        }
+
+        println!("{:?}", hits);
+
         None
     }
 }
