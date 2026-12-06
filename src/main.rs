@@ -40,6 +40,7 @@ mod aoc26 {
     pub mod day03;
     pub mod day04;
     pub mod day05;
+    pub mod day06;
 }
 
 use std::{fs::read_to_string, path::PathBuf};
@@ -183,7 +184,8 @@ make_puzzle_runner![
     (2026, 02, aoc26::day02::Day02),
     (2026, 03, aoc26::day03::Day03),
     (2026, 04, aoc26::day04::Day04),
-    (2026, 05, aoc26::day05::Day05)
+    (2026, 05, aoc26::day05::Day05),
+    (2026, 06, aoc26::day06::Day06)
 ];
 
 fn main() -> anyhow::Result<()> {

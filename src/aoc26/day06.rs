@@ -1,0 +1,88 @@
+use std::collections::{HashMap, HashSet, VecDeque};
+
+use regex::Regex;
+
+use crate::puzzle::Puzzle;
+
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+struct Id(u64);
+
+impl Id {
+    fn value(self) -> u64 {
+        self.0
+    }
+}
+
+pub struct Day06 {
+    connections: HashMap<Id, HashSet<Id>>,
+}
+
+// Idea: the ID at the center of the grid is the one that connects to all other IDs the quickest
+fn connection_graph(id: Id, connections: &HashMap<Id, HashSet<Id>>) -> HashMap<Id, i64> {
+    let mut graph = HashMap::new();
+    let mut to_explore = VecDeque::from([(id, 0)]);
+
+    while let Some((node, dist)) = to_explore.pop_front() {
+        match graph.get(&node).filter(|&&known_dist| known_dist <= dist) {
+            None => {
+                let _ = graph.insert(node, dist);
+                for &connected in connections.get(&node).unwrap_or(&HashSet::new()).iter() {
+                    to_explore.push_back((connected, dist + 1));
+                }
+            }
+            Some(_) => (),
+        }
+    }
+
+    graph
+}
+
+impl Puzzle for Day06 {
+    type Output = u64;
+
+    fn parse(input: &str) -> Option<Self> {
+        let re_main = Regex::new(r"(?<from>\d+)-(?<to>\d+)").unwrap();
+        let re_other = Regex::new(r",(?<other>\d+)").unwrap();
+        let mut connections = HashMap::new();
+        for line in input.lines() {
+            if let Some(main_captures) = re_main.captures(line) {
+                let from = Id(main_captures["from"].parse::<u64>().ok()?);
+                for to in std::iter::once(main_captures["to"].parse::<u64>().ok()).chain(
+                    re_other
+                        .captures_iter(line)
+                        .map(|caps| caps["other"].parse::<u64>().ok()),
+                ) {
+                    let to = Id(to?);
+                    let _ = connections.entry(from).or_insert(HashSet::new()).insert(to);
+                    let _ = connections.entry(to).or_insert(HashSet::new()).insert(from);
+                }
+            }
+        }
+
+        Some(Day06 { connections })
+    }
+
+    fn part1(self) -> Option<Self::Output> {
+        let mut best_node = None;
+        let mut opt_smallest_distance = None;
+
+        for (&node, _) in self.connections.iter() {
+            let graph = connection_graph(node, &self.connections);
+            let distance = graph.values().max().cloned().unwrap_or(0);
+
+            if opt_smallest_distance
+                .map(|smallest_distance| distance < smallest_distance)
+                .unwrap_or(true)
+            {
+                best_node = Some(node);
+                opt_smallest_distance = Some(distance);
+            }
+        }
+
+        best_node.map(|node| node.value())
+    }
+
+    fn part2(self) -> Option<Self::Output> {
+        None
+    }
+}
