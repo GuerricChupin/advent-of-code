@@ -1,4 +1,4 @@
-use z3::{ast::Ast as _, FuncDecl};
+use z3::FuncDecl;
 
 use crate::puzzle::Puzzle;
 
@@ -94,77 +94,69 @@ fn execute_instr(registers: &mut [i64; 3], instr: Instruction) {
     }
 }
 
-fn register_continuity<'ctx>(
-    registers: &RegisterModel<'ctx>,
+fn register_continuity(
+    registers: &RegisterModel,
     register: Register,
-    step: z3::ast::Int<'ctx>,
-) -> z3::ast::Bool<'ctx> {
+    step: z3::ast::Int,
+) -> z3::ast::Bool {
     let previous_step = step.clone() - 1_i64;
     let previous_register_value = registers.apply(register, previous_step);
 
-    registers
-        .apply(register, step)
-        ._eq(&previous_register_value)
+    registers.apply(register, step).eq(&previous_register_value)
 }
 
-fn model_combo<'ctx>(
-    ctx: &'ctx z3::Context,
-    registers: &RegisterModel<'ctx>,
-    step: z3::ast::Int<'ctx>,
-    combo: Combo,
-) -> z3::ast::BV<'ctx> {
+fn model_combo<'ctx>(registers: &RegisterModel, step: z3::ast::Int, combo: Combo) -> z3::ast::BV {
     match combo {
-        Combo::Literal(lit) => z3::ast::BV::from_i64(ctx, i64::from(lit), 64),
+        Combo::Literal(lit) => z3::ast::BV::from_i64(i64::from(lit), 64),
         Combo::Register(reg) => registers.apply(reg, step),
     }
 }
 
-fn model_instruction<'ctx>(
-    ctx: &'ctx z3::Context,
-    solver: &z3::Optimize<'ctx>,
-    registers: &RegisterModel<'ctx>,
+fn model_instruction(
+    solver: &z3::Optimize,
+    registers: &RegisterModel,
     instr: Instruction,
-    step: z3::ast::Int<'ctx>,
+    step: z3::ast::Int,
 ) {
     let previous_step = step.clone() - 1_i64;
 
     match instr {
         Instruction::Bxc => {
-            let equality = registers.apply(Register::B, step.clone())._eq(
-                &(registers.apply(Register::B, previous_step.clone())
-                    ^ (registers.apply(Register::C, previous_step.clone()))),
-            );
+            let equality = registers
+                .apply(Register::B, step.clone())
+                .eq(&(registers.apply(Register::B, previous_step.clone())
+                    ^ (registers.apply(Register::C, previous_step.clone()))));
 
             solver.assert(&equality);
             solver.assert(&register_continuity(registers, Register::A, step.clone()));
             solver.assert(&register_continuity(registers, Register::C, step.clone()));
         }
         Instruction::Bxl(lit) => {
-            let equality = registers.apply(Register::B, step.clone())._eq(
-                &(registers.apply(Register::B, previous_step)
-                    ^ z3::ast::BV::from_i64(ctx, i64::from(lit), 64)),
-            );
+            let equality = registers
+                .apply(Register::B, step.clone())
+                .eq(&(registers.apply(Register::B, previous_step)
+                    ^ z3::ast::BV::from_i64(i64::from(lit), 64)));
 
             solver.assert(&equality);
             solver.assert(&register_continuity(registers, Register::A, step.clone()));
             solver.assert(&register_continuity(registers, Register::C, step.clone()));
         }
         Instruction::Bst(combo) => {
-            let equality = registers.apply(Register::B, step.clone())._eq(
-                &(model_combo(ctx, registers, previous_step, combo)
-                    .bvurem(&z3::ast::BV::from_i64(ctx, 8, 64))),
-            );
+            let equality = registers.apply(Register::B, step.clone()).eq(&(model_combo(
+                registers,
+                previous_step,
+                combo,
+            )
+            .bvurem(&z3::ast::BV::from_i64(8, 64))));
 
             solver.assert(&equality);
             solver.assert(&register_continuity(registers, Register::A, step.clone()));
             solver.assert(&register_continuity(registers, Register::C, step.clone()));
         }
         Instruction::Xdv(assigned_reg, combo) => {
-            let equality = registers.apply(assigned_reg, step.clone())._eq(
-                &(registers
-                    .apply(Register::A, previous_step.clone())
-                    .bvlshr(&model_combo(ctx, registers, previous_step, combo))),
-            );
+            let equality = registers.apply(assigned_reg, step.clone()).eq(&(registers
+                .apply(Register::A, previous_step.clone())
+                .bvlshr(&model_combo(registers, previous_step, combo))));
 
             solver.assert(&equality);
             for other_reg in [Register::A, Register::B, Register::C] {
@@ -176,12 +168,12 @@ fn model_instruction<'ctx>(
     }
 }
 
-struct RegisterModel<'ctx> {
-    registers: [FuncDecl<'ctx>; 3],
+struct RegisterModel {
+    registers: [FuncDecl; 3],
 }
 
-impl<'ctx> RegisterModel<'ctx> {
-    fn apply(&self, reg: Register, step: z3::ast::Int<'ctx>) -> z3::ast::BV<'ctx> {
+impl RegisterModel {
+    fn apply(&self, reg: Register, step: z3::ast::Int) -> z3::ast::BV {
         self.registers[reg as usize]
             .apply(&[&step])
             .as_bv()
@@ -189,52 +181,28 @@ impl<'ctx> RegisterModel<'ctx> {
     }
 }
 
-fn z3_model<'ctx>(
-    ctx: &'ctx z3::Context,
+fn z3_model(
     instructions: Vec<Instruction>,
     output_register: Register,
     desired_output: Vec<u8>,
 ) -> Option<i64> {
-    let reg_a = z3::FuncDecl::new(
-        &ctx,
-        "register_A",
-        &[&z3::Sort::int(&ctx)],
-        &z3::Sort::bitvector(&ctx, 64),
-    );
+    let reg_a = z3::FuncDecl::new("register_A", &[&z3::Sort::int()], &z3::Sort::bitvector(64));
 
-    let reg_b = z3::FuncDecl::new(
-        &ctx,
-        "register_b",
-        &[&z3::Sort::int(&ctx)],
-        &z3::Sort::bitvector(&ctx, 64),
-    );
+    let reg_b = z3::FuncDecl::new("register_b", &[&z3::Sort::int()], &z3::Sort::bitvector(64));
 
-    let reg_c = z3::FuncDecl::new(
-        &ctx,
-        "register_c",
-        &[&z3::Sort::int(&ctx)],
-        &z3::Sort::bitvector(&ctx, 64),
-    );
+    let reg_c = z3::FuncDecl::new("register_c", &[&z3::Sort::int()], &z3::Sort::bitvector(64));
 
     let registers = RegisterModel {
         registers: [reg_a, reg_b, reg_c],
     };
 
-    let solver = z3::Optimize::new(ctx);
+    let solver = z3::Optimize::new();
 
-    let step_zero = z3::ast::Int::from_i64(ctx, 0);
-    let bv_zero = z3::ast::BV::from_i64(ctx, 0, 64);
+    let step_zero = z3::ast::Int::from_i64(0);
+    let bv_zero = z3::ast::BV::from_i64(0, 64);
 
-    solver.assert(
-        &registers
-            .apply(Register::B, step_zero.clone())
-            ._eq(&bv_zero),
-    );
-    solver.assert(
-        &registers
-            .apply(Register::C, step_zero.clone())
-            ._eq(&bv_zero),
-    );
+    solver.assert(&registers.apply(Register::B, step_zero.clone()).eq(&bv_zero));
+    solver.assert(&registers.apply(Register::C, step_zero.clone()).eq(&bv_zero));
     solver.minimize(&registers.apply(Register::A, step_zero.clone()));
 
     let mut step = step_zero.clone();
@@ -243,19 +211,23 @@ fn z3_model<'ctx>(
         for instr in instructions.iter() {
             step = step.clone() + 1_i64;
 
-            model_instruction(ctx, &solver, &registers, *instr, step.clone());
+            model_instruction(&solver, &registers, *instr, step.clone());
         }
 
         solver.assert(
             &registers
                 .apply(output_register, step.clone())
-                .bvurem(&z3::ast::BV::from_i64(ctx, 8, 64))
-                ._eq(&z3::ast::BV::from_i64(ctx, i64::from(desired_output), 64)),
+                .bvurem(&z3::ast::BV::from_i64(8, 64))
+                .eq(&z3::ast::BV::from_i64(i64::from(desired_output), 64)),
         )
     }
 
     // At the end, register A must equal 0 otherwise we can't exit the loop
-    solver.assert(&registers.apply(Register::A, step_zero.clone()));
+    solver.assert(
+        &registers
+            .apply(Register::A, step_zero.clone())
+            .eq(&z3::ast::BV::from_i64(0, 64)),
+    );
 
     match solver.check(&[]) {
         z3::SatResult::Unsat | z3::SatResult::Unknown => None,
@@ -265,7 +237,7 @@ fn z3_model<'ctx>(
             let answer = model
                 .eval(
                     &registers
-                        .apply(Register::A, z3::ast::Int::from_i64(ctx, 0))
+                        .apply(Register::A, z3::ast::Int::from_i64(0))
                         .to_int(true),
                     true,
                 )?
@@ -366,11 +338,7 @@ impl Puzzle for Day17 {
     }
 
     fn part2(self) -> Option<Self::Output> {
-        let cfg = z3::Config::new();
-        let ctx = z3::Context::new(&cfg);
-
         let answer = z3_model(
-            &ctx,
             self.initial_machine.block,
             self.initial_machine.output_of_interest,
             self.initial_machine.target_output,
